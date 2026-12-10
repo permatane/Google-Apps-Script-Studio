@@ -1,1 +1,24 @@
-{"name":"gas-studio","version":"1.0.0","private":true,"type":"module","scripts":{"start":"node server.mjs","test":"node --test"},"dependencies":{"express":"^5.1.0","express-session":"^1.18.1","google-auth-library":"^9.15.1","dotenv":"^16.4.7","jszip":"^3.10.1"}}
+{
+  "name": "gas-studio",
+  "version": "2.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node server.mjs",
+    "test": "node --test",
+    "build:assets": "node scripts/assets.mjs",
+    "cf:dev": "npm run build:assets && wrangler dev",
+    "cf:deploy": "npm run build:assets && wrangler deploy",
+    "cf:check": "npm run build:assets && wrangler deploy --dry-run --outdir .worker-build"
+  },
+  "dependencies": {
+    "express": "^5.1.0",
+    "express-session": "^1.18.1",
+    "google-auth-library": "^9.15.1",
+    "dotenv": "^16.4.7",
+    "jszip": "^3.10.1"
+  },
+  "devDependencies": {
+    "wrangler": "^4.0.0"
+  }
+}

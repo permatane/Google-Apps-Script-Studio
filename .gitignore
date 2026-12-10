@@ -1,3 +1,8 @@
 node_modules
 .env
 backups
+
+.dev.vars*
+.wrangler/
+.worker-build/
+public/vendor/

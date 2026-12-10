@@ -16,6 +16,8 @@ jobs:
           node-version: '22'
       - run: npm install
       - run: npm test
+      - run: node --check src/worker.mjs
+      - run: npm run cf:check
       - run: node --check server.mjs && node --check public/app.js
   publish:
     if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
