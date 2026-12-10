@@ -13,7 +13,11 @@ async function seal(env,value){const iv=crypto.getRandomValues(new Uint8Array(12
 async function open(env,value){try{const [iv,data]=value.split('.');return JSON.parse(dec.decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:un64(iv)},await key(env),un64(data))));}catch{return null;}}
 export function clean(files){if(!Array.isArray(files)||files.length>500)throw err('Invalid files');const seen=new Set();return files.map(({name,type,source})=>{if(typeof name!=='string'||!name.trim()||/[\\/\x00-\x1f]/.test(name)||!['SERVER_JS','HTML','JSON'].includes(type)||typeof source!=='string'||seen.has(name))throw err('Invalid or duplicate file');seen.add(name);return {name,type,source};});}
 export function validate(files){files=clean(files);const m=files.find(f=>f.name==='appsscript'&&f.type==='JSON');if(!m)throw err('Manifest required');JSON.parse(m.source);return files;}
-export async function hash(files){return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',enc.encode(JSON.stringify(clean(files).sort((a,b)=>a.name.localeCompare(b.name))))),x=>x.toString(16).padStart(2,'0')).join('');}
+export async function hash(files) {
+  const canonical = JSON.stringify(clean(files).sort((a,b) => a.name.localeCompare(b.name)));
+  const digest = await crypto.subtle.digest('SHA-256', enc.encode(canonical));
+  return Array.from(new Uint8Array(digest), x => x.toString(16).padStart(2, '0')).join('');
+}
 async function tokenRequest(env,params){const r=await fetch('https://oauth2.googleapis.com/token',{method:'POST',body:new URLSearchParams({...params,client_id:env.GOOGLE_CLIENT_ID,client_secret:env.GOOGLE_CLIENT_SECRET})});const d=await r.json();if(!r.ok)throw err('Google authorization failed; reconnect Google',401);return {...d,expiry:now()+Number(d.expires_in||3600)};}
 async function session(req,env){const id=cookie(req,'gas_session');if(!id||! /^[A-Za-z0-9_-]{43}$/.test(id))return null;const row=await env.DB.prepare('SELECT * FROM sessions WHERE id=? AND expires>?').bind(id,now()).first();if(!row)return null;const tokens=await open(env,row.token);if(!tokens)return null;return {...row,tokens};}
 async function access(env,s){if(s.tokens.expiry>now()+60)return s.tokens.access_token;if(!s.tokens.refresh_token)throw err('Reconnect Google',401);const t=await tokenRequest(env,{grant_type:'refresh_token',refresh_token:s.tokens.refresh_token});s.tokens={...s.tokens,...t};await env.DB.prepare('UPDATE sessions SET token=? WHERE id=?').bind(await seal(env,s.tokens),s.id).run();return s.tokens.access_token;}
