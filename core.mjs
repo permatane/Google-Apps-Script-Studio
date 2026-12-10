@@ -1,0 +1,4 @@
+import {createHash} from 'node:crypto';
+export function clean(files){if(!Array.isArray(files))throw Error('Invalid files');const seen=new Set();return files.map(({name,type,source})=>{if(typeof name!=='string'||!name.trim()||/[\\/\x00-\x1f]/.test(name)||!['SERVER_JS','HTML','JSON'].includes(type)||typeof source!=='string')throw Error('Invalid file');if(seen.has(name))throw Error('Duplicate file: '+name);seen.add(name);return {name,type,source};});}
+export function validate(files){files=clean(files);const m=files.find(f=>f.name==='appsscript'&&f.type==='JSON');if(!m)throw Error('Manifest appsscript.json required');JSON.parse(m.source);return files;}
+export function hash(files){return createHash('sha256').update(JSON.stringify(clean(files).sort((a,b)=>a.name.localeCompare(b.name)))).digest('hex');}
