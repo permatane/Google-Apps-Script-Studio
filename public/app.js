@@ -126,3 +126,27 @@ async function chosenBackup(){const b=$('backups').value;if(!b)throw Error('Sele
 on('previewBackup','click',async()=>{const list=await chosenBackup();$('backupDialog').close();showDiff(list,files);});on('downloadBackup','click',async()=>downloadFiles(await chosenBackup(),'backup.zip'));
 $('editor').addEventListener('keydown',e=>{if(e.key==='Enter'&&!e.ctrlKey&&!e.metaKey&&!e.altKey&&!e.isComposing){const el=e.currentTarget,before=el.value.slice(0,el.selectionStart),line=before.split('\n').at(-1),indent=line.match(/^\s*/)[0]+(/[({[]\s*$/.test(line)?'  ':'');e.preventDefault();el.setRangeText('\n'+indent,el.selectionStart,el.selectionEnd,'end');el.dispatchEvent(new Event('input'));}});
 document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&e.key.toLowerCase()==='h'&&id&&!operation){e.preventDefault();showPanel('searchDialog');}});
+
+/* Touch help: holding a button explains it without activating its action. */
+(function mobileToolbarHelp(){
+ const bar=document.querySelector('.workbar'),tip=$('mobileToolTip');
+ if(!bar||!tip)return;
+ for(const b of bar.querySelectorAll('button[data-mobile-help]')){
+  const wrap=document.createElement('div');wrap.className='tool-slot';wrap.dataset.toolId=b.id;
+  if(b.classList.contains('extra-tool'))wrap.classList.add('extra-slot');
+  if(b.id==='mobileMore')wrap.classList.add('more-slot');
+  b.before(wrap);wrap.append(b);
+ }
+ let active=null,blocked=null,hideTimer=null;
+ const hide=()=>{tip.hidden=true;clearTimeout(hideTimer);};
+ function getButton(target){const slot=target.closest('.tool-slot');return slot?.querySelector('button[data-mobile-help]')||null;}
+ function display(b){$('mobileToolName').textContent=b.dataset.mobileName;$('mobileToolHelp').textContent=b.dataset.mobileHelp+(b.disabled?' (Currently unavailable.)':'');tip.hidden=false;const rect=b.getBoundingClientRect();const viewport=window.visualViewport;const maxX=viewport?.width||innerWidth;const maxY=viewport?.height||innerHeight;const w=tip.offsetWidth,h=tip.offsetHeight;tip.style.left=Math.max(8,Math.min(maxX-w-8,rect.left+rect.width/2-w/2))+'px';tip.style.top=Math.max(8,rect.bottom+h+10<maxY?rect.bottom+7:rect.top-h-7)+'px';}
+ function cancel(){if(active)clearTimeout(active.timer);active=null;}
+ bar.addEventListener('pointerdown',e=>{if(e.pointerType==='mouse'||!isMobile()||!e.isPrimary)return;const b=getButton(e.target);if(!b)return;cancel();hide();blocked=null;const state={b,id:e.pointerId,x:e.clientX,y:e.clientY,held:false};active=state;state.timer=setTimeout(()=>{if(active!==state)return;state.held=true;blocked={b,until:Infinity};display(b);},500);},true);
+ document.addEventListener('pointermove',e=>{if(active&&active.id===e.pointerId&&Math.hypot(e.clientX-active.x,e.clientY-active.y)>12){if(active.held){blocked={b:active.b,until:performance.now()+1200};hide();}cancel();}},true);
+ function release(e){if(!active||active.id!==e.pointerId)return;const state=active;cancel();if(state.held){blocked={b:state.b,until:performance.now()+1200};clearTimeout(hideTimer);hideTimer=setTimeout(hide,2400);}}
+ document.addEventListener('pointerup',release,true);document.addEventListener('pointercancel',release,true);
+ bar.addEventListener('click',e=>{const b=getButton(e.target);if(blocked&&b===blocked.b&&performance.now()<blocked.until){e.preventDefault();e.stopImmediatePropagation();blocked=null;return;}hide();},true);
+ bar.addEventListener('contextmenu',e=>{if(isMobile()&&getButton(e.target)){e.preventDefault();}},true);
+ window.addEventListener('resize',()=>{cancel();hide();});document.addEventListener('visibilitychange',()=>{cancel();hide();});
+})();

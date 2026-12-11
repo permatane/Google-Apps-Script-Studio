@@ -17,3 +17,35 @@ html,body{height:100%;max-width:100%}body{height:100dvh;min-height:0;overflow:hi
 .file-tabs{display:flex;overflow-x:auto;flex:none;background:#101827;border-bottom:1px solid var(--line);scrollbar-width:thin}.file-tab{display:flex;align-items:center;flex:none;border-right:1px solid var(--line)}.file-tab.active{background:#20334d;border-top:2px solid #64c5ff}.file-tab button{border:0;background:transparent;min-height:34px;padding:5px 8px;font-size:12px}.file-tab button:last-child{color:#94a7c2}.code-area{position:relative}.code-area #syntaxLayer{grid-column:2;grid-row:1;margin:0;font:var(--codefont);padding:14px 16px;white-space:pre;overflow:hidden;tab-size:2;color:#d1e6ff;pointer-events:none;min-width:0;min-height:0}.code-area #editor{grid-column:2;grid-row:1;position:relative;background:transparent;color:transparent;caret-color:#64c5ff;z-index:1;line-height:1.65}.code-area #editor::selection{background:#4b78a766;color:transparent}.syn-keyword{color:#c792ea}.syn-string{color:#a5d6a7}.syn-number{color:#f2bf83}.syn-comment{color:#8091a7}.code-area.wrapped #syntaxLayer{display:none}.code-area.wrapped #editor{grid-column:1;color:#d1e6ff}.diff-lines{max-height:60dvh;overflow:auto;font:12px/1.5 monospace}.diff-line{white-space:pre-wrap;overflow-wrap:anywhere;padding:2px 6px}.diff-line.add{background:#173b2b;color:#a9efc1}.diff-line.del{background:#43242b;color:#ffb5bd}.diff-lines h3{position:sticky;top:0;background:#17263a;padding:8px}.studio-action{font-size:19px}.toolbar .studio-action{width:36px}#searchResults{display:grid;gap:5px;max-height:40dvh;overflow:auto}#searchResults button{text-align:left;overflow-wrap:anywhere}.panel-dialog input[type=checkbox]{width:auto;min-height:20px}#localDraftStatus{color:#89c5a3}@media(max-width:720px){.code-area #syntaxLayer{font-size:16px;padding:10px 8px}.file-tab button{min-height:36px}.toolbar .studio-action{width:40px}.code-area #editor{color:#d1e6ff;background:#0b111c}.code-area #syntaxLayer{display:none}}
 
 .settings-manager{width:min(96vw,1120px);max-height:90dvh}.settings-layout{display:grid;grid-template-columns:170px minmax(0,1fr) minmax(0,1fr);gap:14px}.settings-nav{display:flex;flex-direction:column;gap:5px;border-right:1px solid var(--line);padding-right:10px}.settings-nav button{text-align:left;font-size:12px;white-space:normal}.settings-nav button[aria-pressed=true]{background:#20334d;border-color:#64c5ff}.settings-content,.settings-preview{min-width:0}.settings-content section{overflow-wrap:anywhere}.settings-preview pre{white-space:pre-wrap;overflow-wrap:anywhere;max-height:55dvh;overflow:auto;background:#0b1424;border:1px solid var(--line);padding:10px;font:12px/1.5 monospace;border-radius:6px}.settings-row{background:#142238;border:1px solid var(--line);border-radius:8px;padding:8px;margin:8px 0}.settings-row label{margin:5px 0;font-size:12px}.settings-row button{min-height:32px;color:#ff9eaa}.settings-content a{display:inline-block;padding:8px 0}.settings-manager #manifestMessage{color:#bce6ff;overflow-wrap:anywhere;font-size:12px}@media(max-width:850px){.settings-layout{grid-template-columns:minmax(0,1fr)}.settings-nav{flex-direction:row;overflow-x:auto;border-right:0;border-bottom:1px solid var(--line);padding:0 0 8px}.settings-nav button{flex:none;min-height:44px}.settings-preview pre{max-height:30dvh}.settings-manager .deploy-actions{flex-wrap:wrap}.settings-manager{padding:12px}}
+
+/* Mobile toolbar: stable slots, equal touch targets and an inline mode selector. */
+.mobile-tool-label{display:none}.tool-slot{display:contents}#mobileToolTip{position:fixed;z-index:1000;max-width:min(280px,calc(100vw - 16px));padding:9px 12px;border-radius:9px;border:1px solid #4c83ae;background:#172b43;color:#e1efff;box-shadow:0 8px 24px #0008;pointer-events:none;font-size:12px;line-height:1.4}#mobileToolTip strong,#mobileToolTip span{display:block}#mobileToolTip span{color:#afc7df;margin-top:3px}
+@media(max-width:720px){
+ .workbar{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:start;gap:4px;padding:5px 7px}
+ .workbar .toolbar{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:3px;width:100%;margin:0;order:0}
+ .workbar .tool-slot{display:block;min-width:0}
+ .workbar .extra-slot{display:none}
+ .tools-expanded .workbar{grid-template-columns:minmax(0,1fr)}
+ .tools-expanded .workbar .toolbar{grid-template-columns:repeat(6,minmax(0,1fr))}
+ .tools-expanded .workbar .extra-slot{display:block}
+ .workbar .tool-slot>button,.workbar #mobileMore{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:2px;min-width:0;width:100%;height:48px;min-height:48px;padding:3px 1px;margin:0;border:1px solid transparent;border-radius:7px;background:transparent;touch-action:manipulation;-webkit-touch-callout:none;user-select:none}
+ .workbar .tool-slot>button:disabled{pointer-events:none}
+ .workbar .tool-slot>button svg,.workbar #mobileMore svg{width:21px;height:21px;flex:none}
+ .workbar .tool-slot>button:before,.workbar .tool-slot>button:after{display:none!important}
+ .workbar .tool-slot .mobile-tool-label{display:block;font-size:9px;line-height:1.15;max-width:100%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;color:#a9bed6}
+ .workbar .save-tool>span:not(.mobile-tool-label){display:none}
+ .workbar .tool-slot #push{background:#17476b;border-color:#367ca9}
+ .workbar .tool-slot #push .mobile-tool-label{color:#e0f2ff;font-weight:700}
+ .workbar .tool-slot #remove{color:#ff9eaa}
+ .workbar .tool-slot #remove .mobile-tool-label{color:#ff9eaa}
+ .workbar .more-slot{grid-column:2;grid-row:1;width:45px}
+ .tools-expanded .workbar .more-slot{grid-column:1;grid-row:2;justify-self:end;width:64px}
+ .workbar #mobileMore{border-color:#344863;background:#142238}
+ .workbar .inline-mode{display:none}
+ .tools-expanded .workbar .inline-mode{display:flex;grid-column:1/-1;order:99;min-height:36px;padding:0 8px;justify-content:space-between}
+ .tools-expanded .workbar .inline-mode select{min-height:36px;max-width:100%;flex:1;text-align:right}
+ .workbar .separator,.workbar .work-label{display:none}
+}
+@media(max-width:360px){.tools-expanded .workbar .toolbar{grid-template-columns:repeat(5,minmax(0,1fr))}.workbar .tool-slot .mobile-tool-label{font-size:9px}}
+
+@media(min-width:721px){.workbar .more-slot{display:none}}
