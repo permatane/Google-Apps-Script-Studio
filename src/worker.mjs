@@ -24,14 +24,60 @@ async function access(env,s){if(s.tokens.expiry>now()+60)return s.tokens.access_
 async function google(env,s,path,method='GET',data){const r=await fetch('https://script.googleapis.com/v1/'+path,{method,headers:{Authorization:'Bearer '+await access(env,s),'Content-Type':'application/json'},body:data===undefined?undefined:JSON.stringify(data)});const d=await r.json();if(!r.ok)throw err(d.error?.message||'Google API error',r.status);return d;}
 async function body(req){const raw=await req.text();if(raw.length>4_000_000)throw err('Project exceeds 4 MB limit',413);return JSON.parse(raw);}
 async function saveBackup(env,s,id,files){const raw=JSON.stringify(files);if(enc.encode(raw).length>4_000_000)throw err('Backup exceeds 4 MB limit',413);const bid=rand(),parts=[];for(let i=0;i<raw.length;i+=100000)parts.push(raw.slice(i,i+100000));await env.DB.batch([env.DB.prepare('INSERT INTO backups VALUES(?,?,?,?,?)').bind(bid,s.owner,id,now(),parts.length),...parts.map((p,i)=>env.DB.prepare('INSERT INTO backup_chunks VALUES(?,?,?)').bind(bid,i,p))]);return bid;}
+const DRIVE_SCOPE='https://www.googleapis.com/auth/drive.metadata.readonly';
+const hasDrive=t=>String(t?.scope||'').split(/\s+/).includes(DRIVE_SCOPE);
+async function driveList(env,s,page){
+  const d=s.tokens.discovery;
+  if(!d||!hasDrive(d))throw err('Enable Auto Discovery first',403);
+  let token=d;
+  if(token.expiry<=now()+60){
+    if(!token.refresh_token)throw err('Discovery authorization expired. Disable and enable it again.',401);
+    const fresh=await tokenRequest(env,{grant_type:'refresh_token',refresh_token:token.refresh_token});
+    token={...token,...fresh};
+    if(!hasDrive(token))throw err('Drive permission missing',403);
+    s.tokens={...s.tokens,discovery:token};
+    await env.DB.prepare('UPDATE sessions SET token=? WHERE id=?').bind(await seal(env,s.tokens),s.id).run();
+  }
+  const q=new URLSearchParams({q:"trashed = false and mimeType = 'application/vnd.google-apps.script'",fields:'nextPageToken,incompleteSearch,files(id,name,modifiedTime,ownedByMe)',pageSize:'100',orderBy:'modifiedTime desc',spaces:'drive'});
+  if(page)q.set('pageToken',page);
+  const res=await fetch('https://www.googleapis.com/drive/v3/files?'+q,{headers:{Authorization:'Bearer '+token.access_token}});
+  const data=await res.json();
+  if(!res.ok)throw err(data.error?.message||'Drive discovery failed',res.status);
+  return {projects:(data.files||[]).map(x=>({id:x.id,name:x.name,modifiedTime:x.modifiedTime,owned:!!x.ownedByMe})),nextPageToken:data.nextPageToken||null,incompleteSearch:!!data.incompleteSearch};
+}
 async function route(req,env){const u=new URL(req.url),p=u.pathname,method=req.method,base=env.BASE_URL||u.origin;
 if(p==='/healthz')return json({ok:true,platform:'cloudflare'});
 if(p==='/auth/login'){if(!env.GOOGLE_CLIENT_ID||!env.GOOGLE_CLIENT_SECRET)throw err('Configure Google OAuth secrets',503);const state=rand(),verifier=rand(),challenge=b64(await crypto.subtle.digest('SHA-256',enc.encode(verifier)));const q=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:base+'/auth/callback',response_type:'code',scope:'openid email https://www.googleapis.com/auth/script.projects https://www.googleapis.com/auth/script.deployments',access_type:'offline',prompt:'consent',state,code_challenge:challenge,code_challenge_method:'S256'});return redirect('https://accounts.google.com/o/oauth2/v2/auth?'+q,[setCookie('gas_oauth',await seal(env,{state,verifier,exp:now()+600}),600)]);}
+if(p==='/auth/discovery'&&method==='GET'){
+  const s=await session(req,env);if(!s)throw err('Connect Google first',401);
+  const state=rand(),verifier=rand(),challenge=b64(await crypto.subtle.digest('SHA-256',enc.encode(verifier)));
+  const q=new URLSearchParams({client_id:env.GOOGLE_CLIENT_ID,redirect_uri:base+'/auth/callback',response_type:'code',scope:'openid '+DRIVE_SCOPE,access_type:'offline',prompt:'consent select_account',state,code_challenge:challenge,code_challenge_method:'S256',login_hint:s.owner});
+  return redirect('https://accounts.google.com/o/oauth2/v2/auth?'+q,[setCookie('gas_discovery',await seal(env,{state,verifier,session:s.id,exp:now()+600}),600)]);
+}
+if(p==='/auth/callback'&&cookie(req,'gas_discovery')){
+  const st=await open(env,cookie(req,'gas_discovery'));
+  if(st&&st.state===u.searchParams.get('state')){
+    const clear=setCookie('gas_discovery','',0);
+    const s=await session(req,env);
+    if(!s||s.id!==st.session||st.exp<now()||!u.searchParams.get('code'))return redirect('/?discovery=cancelled',[clear]);
+    try{
+      const t=await tokenRequest(env,{grant_type:'authorization_code',code:u.searchParams.get('code'),redirect_uri:base+'/auth/callback',code_verifier:st.verifier});
+      const r=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+t.access_token}});
+      const user=await r.json();
+      if(!r.ok||user.sub!==s.owner||!hasDrive(t))return redirect('/?discovery=account_or_permission',[clear]);
+      s.tokens={...s.tokens,discovery:t};
+      await env.DB.prepare('UPDATE sessions SET token=? WHERE id=?').bind(await seal(env,s.tokens),s.id).run();
+      return redirect('/?discovery=enabled',[clear]);
+    }catch{return redirect('/?discovery=failed',[clear]);}
+  }
+}
 if(p==='/auth/callback'){const st=await open(env,cookie(req,'gas_oauth')||'');if(!st||st.exp<now()||st.state!==u.searchParams.get('state')||!u.searchParams.get('code'))throw err('Invalid OAuth callback');const t=await tokenRequest(env,{grant_type:'authorization_code',code:u.searchParams.get('code'),redirect_uri:base+'/auth/callback',code_verifier:st.verifier});const r=await fetch('https://openidconnect.googleapis.com/v1/userinfo',{headers:{Authorization:'Bearer '+t.access_token}});const user=await r.json();if(!r.ok||!user.sub||!user.email_verified)throw err('Google identity unavailable',403);if(env.ALLOWED_EMAIL&&user.email.toLowerCase()!==env.ALLOWED_EMAIL.toLowerCase())throw err('Account not allowed',403);const sid=rand();await env.DB.batch([env.DB.prepare('DELETE FROM sessions WHERE expires<=?').bind(now()),env.DB.prepare('INSERT INTO sessions VALUES(?,?,?,?)').bind(sid,user.sub,await seal(env,t),now()+30*86400)]);return redirect('/',[setCookie('gas_session',sid,30*86400),setCookie('gas_oauth','',0)]);}
 if(!p.startsWith('/api/'))return env.ASSETS.fetch(req);
-const s=await session(req,env);if(p==='/api/session'&&method==='GET')return json({connected:!!s,platform:'cloudflare'});if(!s)throw err('Connect Google first',401);
+const s=await session(req,env);if(p==='/api/session'&&method==='GET')return json({connected:!!s,platform:'cloudflare',discovery:hasDrive(s?.tokens.discovery)});if(!s)throw err('Connect Google first',401);
 if(!['GET','HEAD'].includes(method)&&(req.headers.get('Origin')!==base||req.headers.get('x-gas-studio')!=='1'))throw err('Invalid request origin',403);
 if(p==='/api/logout'&&method==='POST'){await env.DB.prepare('DELETE FROM sessions WHERE id=?').bind(s.id).run();return json({ok:true},200,{'Set-Cookie':setCookie('gas_session','',0)});}
+if(p==='/api/discovery'&&method==='GET')return json(await driveList(env,s,u.searchParams.get('pageToken')));
+if(p==='/api/discovery'&&method==='DELETE'){delete s.tokens.discovery;await env.DB.prepare('UPDATE sessions SET token=? WHERE id=?').bind(await seal(env,s.tokens),s.id).run();return json({ok:true});}
 if(p==='/api/projects'&&method==='GET')return json((await env.DB.prepare('SELECT script_id,title FROM projects WHERE owner=? ORDER BY updated DESC LIMIT 100').bind(s.owner).all()).results);
 if(p==='/api/projects'&&method==='POST'){const b=await body(req);return json(await google(env,s,'projects','POST',{title:String(b.title||'Untitled')}));}
 const m=p.match(/^\/api\/projects\/([^/]+)(?:\/(deployments|backups)(?:\/([^/]+))?)?$/);if(!m)throw err('Not found',404);const id=decodeURIComponent(m[1]);if(!/^[A-Za-z0-9_-]+$/.test(id))throw err('Invalid Script ID');const path='projects/'+id,sub=m[2];
