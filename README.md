@@ -74,3 +74,14 @@ Pull requests run the test/build workflow and secret scanning. Dependabot checks
 ## Open-source contributions
 
 See [CONTRIBUTING.md](CONTRIBUTING.md), [SECURITY.md](SECURITY.md), and [LICENSE](LICENSE). Please report vulnerabilities privately rather than opening a public issue.
+
+### GitHub Actions production deployment
+
+The repository includes a gated workflow at `.github/workflows/deploy-cloudflare.yml`. To enable it:
+
+1. In **Settings → Secrets and variables → Actions → Secrets**, add `CLOUDFLARE_API_TOKEN`. Use a Cloudflare API token scoped to this account with **Workers Scripts:Edit** and **D1:Edit** permissions. Never commit the token or paste it into issues or chat.
+2. In **Settings → Secrets and variables → Actions → Variables**, set `CLOUDFLARE_DEPLOY_ENABLED` to `true`.
+3. The workflow runs tests and a Worker dry run, applies D1 migrations, then deploys the Worker and static assets. With the variable unset or not equal to `true`, pushes to `main` do not deploy. You can also run the workflow manually from the Actions tab; manual runs require the secret.
+4. The Wrangler D1 binding uses the production database ID and a separate `preview_database_id` for isolated previews. Do not replace either ID with a different database without reviewing the intended environment.
+
+Protect the `production` GitHub Actions environment and `main` branch in repository settings before enabling automatic deployment. Production migration/deployment should be preceded by a current D1 export backup and a staging check.
