@@ -41,5 +41,7 @@ jobs:
           platforms: linux/amd64,linux/arm64
           push: true
           tags: |
+            ghcr.io/permatane/google-apps-script-studio:latest
+            ghcr.io/permatane/google-apps-script-studio:${{ github.sha }}
             ghcr.io/permatane/gas-studio:latest
             ghcr.io/permatane/gas-studio:${{ github.sha }}
