@@ -9,7 +9,7 @@ permissions:
   contents: read
 
 concurrency:
-  group: gas-studio-cloudflare-production
+  group: google-apps-script-studio-cloudflare-production
   cancel-in-progress: false
 
 jobs:
