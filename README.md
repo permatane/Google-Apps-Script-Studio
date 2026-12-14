@@ -10,6 +10,10 @@ A browser-based project manager and code editor for Google Apps Script, with a C
 - Optional Google Drive project discovery, separately authorized by the user.
 - Cloudflare Workers + D1 deployment; Docker mode remains available.
 
+## Repository and image naming
+
+The GitHub repository is named **Google-Apps-Script-Studio**. The Cloudflare Worker and D1 database intentionally retain the stable resource name `gas-studio`; do not rename those Cloudflare resources as part of a GitHub repository rename. The Docker workflow publishes the canonical image `ghcr.io/permatane/google-apps-script-studio:latest` and continues publishing the legacy `ghcr.io/permatane/gas-studio:latest` tag for existing deployments during the transition.
+
 ## Cloudflare deployment
 
 1. Enable the Google Apps Script API in the Google Cloud project used for OAuth. Create a Google OAuth Web application client.
