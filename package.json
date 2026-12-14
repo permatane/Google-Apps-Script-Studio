@@ -14,7 +14,7 @@
   "dependencies": {
     "express": "^5.1.0",
     "express-session": "^1.18.1",
-    "google-auth-library": "^9.15.1",
+    "google-auth-library": "^11.4.0",
     "dotenv": "^16.4.7",
     "jszip": "^3.10.1"
   },
