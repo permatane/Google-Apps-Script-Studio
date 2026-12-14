@@ -9,3 +9,6 @@ run_worker_first = ["/api/*", "/auth/*", "/healthz"]
 [[d1_databases]]
 binding = "DB"
 database_name = "gas-studio"
+database_id = "e657befd-9c29-4391-bdbb-f405720fd073"
+preview_database_id = "e842f331-358e-4ebc-b933-7a68d05b95d3"
+migrations_dir = "migrations"
