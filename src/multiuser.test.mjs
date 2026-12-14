@@ -176,6 +176,8 @@ test('multi-user sessions, project lists, backups and logout stay isolated', asy
       assert.deepEqual(await allowed.json(), { files: [{ name: 'appsscript', type: 'JSON', source: '{}' }] });
     });
 
+    await t.test('cross-origin state-changing requests are rejected', async () => { const response = await worker.fetch(new Request('https://gas-studio.test/api/logout', { method: 'POST', headers: { Cookie: cookieA, Origin: 'https://attacker.test', 'x-gas-studio': '1', 'CF-Connecting-IP': '192.0.2.10' } }), instance); assert.equal(response.status, 403); });
+
     await t.test('logging out one account does not revoke another account session', async () => {
       const logout = await api(instance, cookieA, '/api/logout', 'POST');
       assert.equal(logout.status, 200);
@@ -186,6 +188,36 @@ test('multi-user sessions, project lists, backups and logout stay isolated', asy
       assert.equal((await a.json()).connected, false);
       assert.equal((await b.json()).connected, true);
     });
+  } finally {
+    globalThis.fetch = originalFetch;
+  }
+});
+
+test('API throttling is isolated per signed-in session', async () => {
+  const originalFetch = globalThis.fetch;
+  globalThis.fetch = async (input, init = {}) => {
+    const url = new URL(typeof input === 'string' ? input : input.url);
+    if (url.hostname === 'oauth2.googleapis.com') {
+      const user = new URLSearchParams(init.body).get('code')?.replace('code-', '');
+      return Response.json({ access_token: 'access-' + user, refresh_token: 'refresh-' + user, expires_in: 3600, scope: 'openid email https://www.googleapis.com/auth/script.projects https://www.googleapis.com/auth/script.deployments' });
+    }
+    if (url.hostname === 'openidconnect.googleapis.com') {
+      const user = String(init.headers?.Authorization || '').replace('Bearer access-', '');
+      return Response.json({ sub: 'google-sub-' + user, email: user + '@example.test', email_verified: true });
+    }
+    throw new Error('Unexpected external request: ' + url.href);
+  };
+  try {
+    const instance = env(new FakeD1());
+    const cookieA = await signIn(instance, 'a', '192.0.2.20');
+    const cookieB = await signIn(instance, 'b', '192.0.2.21');
+    let last;
+    for (let i = 0; i < 120; i++) last = await api(instance, cookieA, '/api/session');
+    assert.equal(last.status, 200);
+    const limited = await api(instance, cookieA, '/api/session');
+    assert.equal(limited.status, 429);
+    const otherUser = await api(instance, cookieB, '/api/session');
+    assert.equal(otherUser.status, 200);
   } finally {
     globalThis.fetch = originalFetch;
   }
